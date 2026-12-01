@@ -39,7 +39,7 @@ def test_students_page_admin_can_view_all_students(client):
         first_name="Two",
         last_name="Student",
     )
-    Profile.objects.create(user=s1, phone="", student_number="300000011")
+    Profile.objects.update_or_create(user=s1, defaults={"student_number": "300000011"})
 
     client.force_login(admin)
     resp = client.get(reverse("assessor:students"))
@@ -110,7 +110,7 @@ def test_dashboard_uses_profile_usn_when_evaluation_snapshot_is_blank(client):
         first_name="USN",
         last_name="Fallback",
     )
-    Profile.objects.create(user=student, phone="", student_number="300009999")
+    Profile.objects.update_or_create(user=student, defaults={"student_number": "300009999"})
     assessment = Assessment.objects.create(user=student)
     AssessmentEvaluation.objects.create(
         assessment=assessment,
@@ -125,3 +125,68 @@ def test_dashboard_uses_profile_usn_when_evaluation_snapshot_is_blank(client):
 
     assert resp.status_code == 200
     assert b"300009999" in resp.content
+
+
+def _make_teacher(email="teacher-detail@example.com"):
+    return User.objects.create_user(
+        email=email, password="teachpass", role="teacher", is_staff=True
+    )
+
+
+def _make_submitted_assessment(student_number, snapshot_usn):
+    student = User.objects.create_user(
+        email="student-detail@example.com",
+        password="pass1234",
+        role="student",
+        first_name="Detail",
+        last_name="Student",
+    )
+    profile, _ = Profile.objects.get_or_create(user=student)
+    profile.student_number = student_number
+    profile.save()
+    assessment, _ = Assessment.objects.get_or_create(user=student)
+    AssessmentEvaluation.objects.create(
+        assessment=assessment,
+        student_email=student.email,
+        student_usn=snapshot_usn,
+        submitted_at=timezone.now(),
+        completion_duration=timedelta(minutes=10),
+    )
+    return assessment
+
+
+@pytest.mark.django_db
+def test_student_detail_shows_profile_usn_when_snapshot_is_blank(client):
+    assessment = _make_submitted_assessment(student_number="300001234", snapshot_usn="")
+
+    client.force_login(_make_teacher())
+    resp = client.get(reverse("assessor:student_detail", args=[assessment.id]))
+
+    assert resp.status_code == 200
+    assert b"300001234" in resp.content
+    assert b"student-detail@example.com" in resp.content
+
+
+@pytest.mark.django_db
+def test_student_detail_prefers_evaluation_snapshot_usn(client):
+    assessment = _make_submitted_assessment(
+        student_number="300001234", snapshot_usn="USN-SNAPSHOT-9"
+    )
+
+    client.force_login(_make_teacher())
+    resp = client.get(reverse("assessor:student_detail", args=[assessment.id]))
+
+    assert resp.status_code == 200
+    assert b"USN-SNAPSHOT-9" in resp.content
+    assert b"300001234" not in resp.content
+
+
+@pytest.mark.django_db
+def test_student_detail_shows_placeholder_when_no_usn(client):
+    assessment = _make_submitted_assessment(student_number=None, snapshot_usn="")
+
+    client.force_login(_make_teacher())
+    resp = client.get(reverse("assessor:student_detail", args=[assessment.id]))
+
+    assert resp.status_code == 200
+    assert b"USN not set" in resp.content

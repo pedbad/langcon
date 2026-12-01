@@ -1,0 +1,43 @@
+{% load icons %}
+{# Copy-to-clipboard button. Usage: <c-copy-button value="text" label="Copy email" /> #}
+<c-vars value="" label="Copy" />
+<button
+  type="button"
+  x-data="{
+    copied: false,
+    flash() { this.copied = true; setTimeout(() => (this.copied = false), 1500); },
+    fallbackCopy(text) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.setAttribute('readonly', '');
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      const ok = document.execCommand('copy');
+      ta.remove();
+      return ok;
+    },
+    async copy(text) {
+      try {
+        await navigator.clipboard.writeText(text);
+        this.flash();
+      } catch (err) {
+        if (this.fallbackCopy(text)) this.flash();
+      }
+    },
+  }"
+  data-copy-value="{{ value }}"
+  @click="copy($el.dataset.copyValue)"
+  title="{{ label }}"
+  aria-label="{{ label }}"
+  class="inline-flex h-7 items-center gap-1 rounded-md border border-border px-1.5 text-xs text-muted-foreground
+         transition-colors hover:bg-muted hover:text-foreground
+         focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+>
+  <span x-show="!copied">{% icon "content_copy" class_="h-3.5 w-3.5" %}</span>
+  <span x-show="copied" x-cloak class="inline-flex items-center gap-1 text-emerald-600 dark:text-emerald-400">
+    {% icon "check_circle" class_="h-3.5 w-3.5" %}Copied
+  </span>
+  <span class="sr-only" aria-live="polite" x-text="copied ? 'Copied' : ''"></span>
+</button>

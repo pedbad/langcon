@@ -7,7 +7,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.utils.http import urlencode
 
-from assessments.models import Assessment
+from assessments.models import Assessment, AssessmentEvaluation
 from users.decorators import role_required
 from users.models import User
 
@@ -18,6 +18,22 @@ from .forms import AssessmentEvaluationDecisionForm
 # ─────────────────────────────────────────────
 PER_PAGE = 25
 PAGE_PARAM = "page"
+
+
+def resolve_student_usn(user: User, evaluation: AssessmentEvaluation | None) -> str:
+    """Return the USN to show for a student.
+
+    Prefers the snapshot saved on the evaluation, then falls back to the live
+    profile's student number. Returns "" when neither is set.
+    """
+    eval_usn = (getattr(evaluation, "student_usn", "") if evaluation else "") or ""
+    if eval_usn:
+        return eval_usn
+    try:
+        profile = user.profile
+    except Exception:  # noqa: BLE001
+        profile = None
+    return (getattr(profile, "student_number", "") if profile else "") or ""
 
 
 @login_required
@@ -137,13 +153,7 @@ def dashboard(request):
         a.sort_student = student_email.lower()
 
         # USN (prefer evaluation snapshot, fallback to live profile)
-        try:
-            profile = a.user.profile
-        except Exception:  # noqa: BLE001
-            profile = None
-        profile_usn = (getattr(profile, "student_number", "") if profile else "") or ""
-        eval_usn = (ev.student_usn if ev and ev.student_usn else "") or ""
-        usn_value = eval_usn or profile_usn
+        usn_value = resolve_student_usn(a.user, ev)
         a.usn_display = usn_value
         a.sort_usn = usn_value.lower()
 
@@ -460,7 +470,7 @@ def students(request):
 @role_required(["teacher", "admin"])
 def student_detail(request, assessment_id):
     assessment = get_object_or_404(
-        Assessment.objects.select_related("user", "evaluation"),
+        Assessment.objects.select_related("user", "user__profile", "evaluation"),
         id=assessment_id,
         user__role="student",
     )
@@ -508,6 +518,7 @@ def student_detail(request, assessment_id):
         "ev": ev,
         "student_name": assessment.user.get_full_name() or "—",
         "student_email": assessment.user.email or "—",
+        "student_usn": resolve_student_usn(assessment.user, ev),
         "decision_form": form,  # None when no evaluation exists
     }
     return render(request, "assessor/student_detail.html", context)
