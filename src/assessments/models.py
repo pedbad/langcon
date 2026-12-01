@@ -290,6 +290,10 @@ class AssessmentEvaluation(models.Model):
             "RECOMMENDED_IN_SESSIONAL",
             "Meets condition – in-sessional support recommended",
         )
+        RECOMMENDED_IN_SESSIONAL_SPEAKING = (
+            "RECOMMENDED_IN_SESSIONAL_SPEAKING",
+            "Meets condition – in-sessional speaking recommended",
+        )
         REQUIRED_IN_SESSIONAL_SPEAKING = (
             "REQUIRED_IN_SESSIONAL_SPEAKING",
             "In-sessional support required (speaking focus)",

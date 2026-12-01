@@ -275,3 +275,39 @@ def test_student_detail_without_profile_still_renders(client):
 
     assert "English test" in html
     assert "No profile on file" in html
+
+
+NEW_SPEAKING_LABEL = "Meets condition – in-sessional speaking recommended"
+
+
+@pytest.mark.django_db
+def test_decision_dropdown_offers_in_sessional_speaking_recommended(client):
+    assessment = _make_submitted_assessment(student_number="300001234", snapshot_usn="")
+
+    html = _get_detail(client, assessment)
+
+    assert 'value="RECOMMENDED_IN_SESSIONAL_SPEAKING"' in html
+    assert NEW_SPEAKING_LABEL in html
+    # Ordered between "in-sessional support recommended" and "required (speaking focus)"
+    assert (
+        html.index('value="RECOMMENDED_IN_SESSIONAL"')
+        < html.index('value="RECOMMENDED_IN_SESSIONAL_SPEAKING"')
+        < html.index('value="REQUIRED_IN_SESSIONAL_SPEAKING"')
+    )
+
+
+@pytest.mark.django_db
+def test_in_sessional_speaking_recommended_saves_and_shows_on_dashboard(client):
+    assessment = _make_submitted_assessment(student_number="300001234", snapshot_usn="")
+    client.force_login(_make_teacher())
+
+    resp = client.post(
+        reverse("assessor:student_detail", args=[assessment.id]),
+        {"recommendation": "RECOMMENDED_IN_SESSIONAL_SPEAKING", "assessor_comment": ""},
+    )
+
+    assert resp.status_code in (302, 303)
+    assessment.evaluation.refresh_from_db()
+    assert assessment.evaluation.recommendation == "RECOMMENDED_IN_SESSIONAL_SPEAKING"
+    dashboard = client.get(reverse("assessor:teacher_home")).content.decode()
+    assert NEW_SPEAKING_LABEL in dashboard
