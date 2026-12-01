@@ -1,0 +1,105 @@
+{# assessments/partials/self_assessment_card.html #}
+{# Answered before the Writing Task. Context for assessors; not a marked step. #}
+{% load icons cotton %}
+
+{% c card class="card-strong" id="self-assessment-card" %}
+  {% c card/header %}
+    <div class="flex items-center justify-between gap-4 border-b-8 border-violet-500 pb-3">
+      <div class="flex items-center gap-4 text-3xl md:text-4xl text-violet-700 dark:text-violet-300">
+        {% icon 'person_alert' class_='h-10 w-10' %}
+        {% c card/title %}Before you start: self-assessment{% endc %}
+      </div>
+      <span
+        class="inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-medium
+          {% if assessment.self_assessment_final %}
+            border-emerald-500 bg-emerald-50 text-emerald-700
+          {% else %}
+            border-violet-400 bg-violet-50 text-violet-700
+          {% endif %}"
+      >
+        {% if assessment.self_assessment_final %}Completed{% else %}Required before Step 1{% endif %}
+      </span>
+    </div>
+    {% c card/description %}
+      This is not marked. It gives your assessor useful background.
+    {% endc %}
+  {% endc %}
+
+  {% c card/content %}
+    <p id="self-assessment-prompt" class="assessment-prompt border-violet-500">
+      Please provide an honest self-assessment of your academic English proficiency across all
+      four skill areas (reading, writing, listening, and speaking). You should also include
+      details of any time you have spent living, studying, or working in an English-speaking
+      country.
+    </p>
+
+    {% if assessment.self_assessment_final %}
+      <div class="mt-6 space-y-3">
+        <p class="text-sm font-medium text-emerald-700">
+          Your self-assessment has been submitted and cannot be edited.
+        </p>
+        <div class="rounded-md border border-muted bg-muted/60 px-3 py-3 text-sm leading-relaxed whitespace-pre-wrap">{{ assessment.self_assessment_final }}</div>
+        {% if assessment.self_assessment_submitted_at %}
+          <p class="text-xs text-muted-foreground">
+            Submitted on {{ assessment.self_assessment_submitted_at|date:"Y-m-d H:i" }}.
+          </p>
+        {% endif %}
+      </div>
+    {% else %}
+      <form
+        method="post"
+        class="mt-6 space-y-4"
+        aria-labelledby="self-assessment-prompt"
+        autocomplete="off"
+        x-data="{
+          text: $refs.box.value,
+          get words() { return this.text.trim() ? this.text.trim().split(/\s+/).length : 0 },
+          get inRange() { return this.words >= {{ min_words }} && this.words <= {{ max_words }} },
+        }"
+      >
+        {% csrf_token %}
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <label for="id_self_assessment" class="font-medium text-sm text-red-600 dark:text-red-400">
+            Please write between {{ min_words }} and {{ max_words }} words.
+          </label>
+          <span
+            class="assessment-word-count"
+            aria-live="polite"
+            :class="inRange ? 'text-emerald-700 dark:text-emerald-400' : ''"
+            x-text="`${words} / ${ {{ max_words }} } words`"
+          >0 / {{ max_words }} words</span>
+        </div>
+
+        <textarea
+          id="id_self_assessment"
+          name="self_assessment"
+          rows="8"
+          maxlength="3000"
+          x-ref="box"
+          x-model="text"
+          class="w-full rounded-md border border-input bg-background px-3 py-2 text-sm leading-relaxed
+                 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500"
+        >{{ assessment.self_assessment_draft }}</textarea>
+
+        <div class="flex flex-wrap items-center justify-between gap-4 pt-2 text-sm text-muted-foreground">
+          <p class="flex-1">You can save a draft at any time. Once you submit, it is locked.</p>
+          <div class="flex flex-wrap gap-3">
+            {% c button type="submit" name="action" value="self_assessment_save" variant="secondary" %}
+              {% icon 'save' class_='h-4 w-4' %}
+              <span>Save Draft</span>
+            {% endc %}
+            {% c button
+              type="submit"
+              name="action"
+              value="self_assessment_submit"
+              class="bg-violet-600 text-white hover:bg-violet-700"
+            %}
+              {% icon 'check_circle' class_='h-4 w-4 text-white' %}
+              <span>Submit</span>
+            {% endc %}
+          </div>
+        </div>
+      </form>
+    {% endif %}
+  {% endc %}
+{% endc %}

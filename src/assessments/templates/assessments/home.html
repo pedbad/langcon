@@ -75,8 +75,23 @@
 
 
 
+  {# ── Self-assessment (before Step 1; not a marked step) ───────────────── #}
+  {% if assessment.needs_self_assessment or assessment.self_assessment_final %}
+    {% include "assessments/partials/self_assessment_card.html" with assessment=assessment min_words=assessment.SELF_ASSESSMENT_MIN_WORDS max_words=assessment.SELF_ASSESSMENT_MAX_WORDS %}
+  {% endif %}
+
   {# ── Writing Card ────────────────────────────────────────────────────── #}
-  {% include "assessments/partials/writing_card.html" with assessment=assessment form=form writing_locked=writing_locked %}
+  {% if assessment.needs_self_assessment %}
+    <div class="flex items-center gap-3 rounded-lg border border-dashed border-border px-4 py-5 text-muted-foreground">
+      {% icon 'lock_clock' class_='h-6 w-6 shrink-0' %}
+      <p class="text-sm">
+        <span class="font-semibold text-foreground">Writing Task</span>
+        unlocks after you submit your self-assessment.
+      </p>
+    </div>
+  {% else %}
+    {% include "assessments/partials/writing_card.html" with assessment=assessment form=form writing_locked=writing_locked %}
+  {% endif %}
 
   {# ── LLM Question 1 Card ────────────────────────────────────────────────────── #}
   {% include "assessments/partials/followup_q1_card.html" with assessment=assessment llm_q1_form=llm_q1_form %}
