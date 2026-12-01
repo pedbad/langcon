@@ -513,6 +513,24 @@ def student_detail(request, assessment_id):
             )
             return redirect("assessor:student_detail", assessment_id=assessment.id)
 
+        action = request.POST.get("action", "")
+        if action == "unarchive":
+            if ev.exam_archived:
+                ev.exam_archived = False
+                ev.save(update_fields=["exam_archived", "updated_at"])
+                messages.success(request, "Evaluation unarchived. You can edit the decision again.")
+            else:
+                messages.info(request, "This evaluation is not archived.")
+            return redirect("assessor:student_detail", assessment_id=assessment.id)
+
+        # Archived decisions are read-only server-side, not just in the template.
+        if ev.exam_archived:
+            messages.error(
+                request,
+                "This evaluation is archived. Unarchive it before making changes.",
+            )
+            return redirect("assessor:student_detail", assessment_id=assessment.id)
+
         form = AssessmentEvaluationDecisionForm(request.POST, instance=ev)
         if form.is_valid():
             saved = form.save(commit=False)

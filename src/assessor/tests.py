@@ -311,3 +311,102 @@ def test_in_sessional_speaking_recommended_saves_and_shows_on_dashboard(client):
     assert assessment.evaluation.recommendation == "RECOMMENDED_IN_SESSIONAL_SPEAKING"
     dashboard = client.get(reverse("assessor:teacher_home")).content.decode()
     assert NEW_SPEAKING_LABEL in dashboard
+
+
+def _archived_assessment():
+    assessment = _make_submitted_assessment(student_number="300001234", snapshot_usn="")
+    ev = assessment.evaluation
+    ev.recommendation = "REQUIRED_IN_SESSIONAL"
+    ev.assessor_comment = "Original note"
+    ev.exam_marked = True
+    ev.exam_archived = True
+    ev.save()
+    return assessment
+
+
+def _post_detail(client, assessment, data):
+    return client.post(reverse("assessor:student_detail", args=[assessment.id]), data)
+
+
+@pytest.mark.django_db
+def test_unarchive_clears_flag_and_keeps_decision(client):
+    assessment = _archived_assessment()
+    client.force_login(_make_teacher())
+
+    resp = _post_detail(client, assessment, {"action": "unarchive"})
+
+    assert resp.status_code in (302, 303)
+    ev = assessment.evaluation
+    ev.refresh_from_db()
+    assert ev.exam_archived is False
+    assert ev.recommendation == "REQUIRED_IN_SESSIONAL"
+    assert ev.assessor_comment == "Original note"
+    assert ev.exam_marked is True
+
+
+@pytest.mark.django_db
+def test_decision_can_be_edited_after_unarchive(client):
+    assessment = _archived_assessment()
+    client.force_login(_make_teacher())
+    _post_detail(client, assessment, {"action": "unarchive"})
+
+    _post_detail(
+        client,
+        assessment,
+        {"recommendation": "MET_CONDITION", "assessor_comment": "Updated note"},
+    )
+
+    ev = assessment.evaluation
+    ev.refresh_from_db()
+    assert ev.recommendation == "MET_CONDITION"
+    assert ev.assessor_comment == "Updated note"
+
+
+@pytest.mark.django_db
+def test_archived_decision_rejects_edits(client):
+    assessment = _archived_assessment()
+    client.force_login(_make_teacher())
+
+    _post_detail(
+        client,
+        assessment,
+        {"recommendation": "MET_CONDITION", "assessor_comment": "Sneaky edit"},
+    )
+
+    ev = assessment.evaluation
+    ev.refresh_from_db()
+    assert ev.exam_archived is True
+    assert ev.recommendation == "REQUIRED_IN_SESSIONAL"
+    assert ev.assessor_comment == "Original note"
+
+
+@pytest.mark.django_db
+def test_student_cannot_unarchive(client):
+    assessment = _archived_assessment()
+    client.force_login(assessment.user)
+
+    _post_detail(client, assessment, {"action": "unarchive"})
+
+    ev = assessment.evaluation
+    ev.refresh_from_db()
+    assert ev.exam_archived is True
+
+
+@pytest.mark.django_db
+def test_unarchive_on_active_decision_changes_nothing(client):
+    assessment = _make_submitted_assessment(student_number="300001234", snapshot_usn="")
+    client.force_login(_make_teacher())
+
+    resp = _post_detail(client, assessment, {"action": "unarchive"})
+
+    assert resp.status_code in (302, 303)
+    assessment.evaluation.refresh_from_db()
+    assert assessment.evaluation.exam_archived is False
+
+
+@pytest.mark.django_db
+def test_archived_card_shows_unarchive_button(client):
+    html = _get_detail(client, _archived_assessment())
+
+    assert 'value="unarchive"' in html
+    assert "Unarchive" in html

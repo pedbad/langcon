@@ -467,7 +467,7 @@
 
   {% if decision_form %}
     <div class="pt-4">
-      <form method="post">
+      <form method="post" onsubmit="return confirmDecisionSubmit(this, event)">
         {% csrf_token %}
 
         {% c card class="card-strong" %}
@@ -495,8 +495,19 @@
 
           {% c card/content %}
             {% if ev and ev.exam_archived %}
-              <div class="rounded-md border border-border bg-muted/30 p-3 text-sm text-muted-foreground" role="status">
-                This evaluation has been archived and is now read-only.
+              <div class="flex flex-wrap items-center justify-between gap-3 rounded-md border border-border bg-muted/30 p-3 text-sm text-muted-foreground" role="status">
+                <span>This evaluation is archived and read-only.</span>
+                <button
+                  type="submit"
+                  name="action"
+                  value="unarchive"
+                  class="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-input bg-background
+                         px-3 py-1.5 text-sm font-medium text-foreground shadow-sm transition-colors
+                         hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  <span aria-hidden="true">&#8634;</span>
+                  Unarchive
+                </button>
               </div>
             {% endif %}
 
@@ -558,6 +569,20 @@
 
         {% endc %}
       </form>
+      <script>
+        // Confirm unarchiving, and warn when archiving without a recommendation.
+        function confirmDecisionSubmit(form, event) {
+          if (event.submitter && event.submitter.value === "unarchive") {
+            return window.confirm("Unarchive this evaluation so you can edit it?");
+          }
+          const archived = form.querySelector('[name="exam_archived"]');
+          const recommendation = form.querySelector('[name="recommendation"]');
+          if (archived && archived.checked && !archived.disabled && recommendation && !recommendation.value) {
+            return window.confirm("You're archiving without a recommendation. Archive anyway?");
+          }
+          return true;
+        }
+      </script>
     </div>
   {% endif %}
 
