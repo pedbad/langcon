@@ -1,0 +1,43 @@
+{% load icons %}
+{# English test summary for assessors. Expects `profile` (may be None). #}
+<section aria-labelledby="english-test-heading"
+         class="rounded-lg border border-border bg-muted/40 px-4 py-3 space-y-3">
+  <div class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+    <h3 id="english-test-heading" class="flex items-center gap-2 text-sm font-semibold uppercase tracking-wide text-muted-foreground">
+      {% icon "verified_user" class_="h-4 w-4" %}
+      English test
+    </h3>
+    {% if profile and profile.has_recent_english_exam and profile.exam_type %}
+      <p class="text-sm text-foreground">
+        <span class="font-medium">{{ profile.get_exam_type_display }}</span>
+        {% if profile.exam_date %}
+          <span class="text-muted-foreground">· taken {{ profile.exam_date|date:"j M Y" }}</span>
+        {% endif %}
+      </p>
+    {% endif %}
+  </div>
+
+  {% if not profile %}
+    <p class="text-sm italic text-muted-foreground">No profile on file.</p>
+  {% elif not profile.has_recent_english_exam or not profile.exam_type %}
+    <p class="text-sm italic text-muted-foreground">
+      No English test in the last five years (student's answer).
+    </p>
+  {% else %}
+    <dl class="grid grid-cols-[repeat(auto-fit,minmax(5rem,1fr))] gap-2 text-center">
+      {% for label, score in profile_scores %}
+        <div class="rounded-md bg-background px-2 py-2 {% if forloop.last %}ring-1 ring-foreground/20{% endif %}">
+          <dt class="text-xs text-muted-foreground {% if forloop.last %}font-semibold text-foreground{% endif %}">{{ label }}</dt>
+          <dd class="mt-0.5 font-mono text-lg tabular-nums {% if forloop.last %}font-bold{% endif %}">{% if score is not None %}{{ score|floatformat:"-1" }}{% else %}—{% endif %}</dd>
+        </div>
+      {% endfor %}
+    </dl>
+
+    {% if profile.exam_type == "c1" or profile.exam_type == "c2" %}
+      <p class="text-sm text-muted-foreground">
+        Grade <span class="font-semibold text-foreground">{{ profile.get_cambridge_grade_display|default:"—" }}</span>
+        · Use of English <span class="font-mono font-semibold text-foreground">{% if profile.cambridge_use_of_english is not None %}{{ profile.cambridge_use_of_english|floatformat:"-1" }}{% else %}—{% endif %}</span>
+      </p>
+    {% endif %}
+  {% endif %}
+</section>

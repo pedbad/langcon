@@ -190,3 +190,88 @@ def test_student_detail_shows_placeholder_when_no_usn(client):
 
     assert resp.status_code == 200
     assert b"USN not set" in resp.content
+
+
+def _set_exam(assessment, **fields):
+    profile = assessment.user.profile
+    for name, value in fields.items():
+        setattr(profile, name, value)
+    # Bypass Profile.save() normalisation; tests only check rendering.
+    Profile.objects.filter(pk=profile.pk).update(**fields)
+
+
+def _get_detail(client, assessment):
+    client.force_login(_make_teacher())
+    resp = client.get(reverse("assessor:student_detail", args=[assessment.id]))
+    assert resp.status_code == 200
+    return resp.content.decode()
+
+
+@pytest.mark.django_db
+def test_student_detail_shows_ielts_scores(client):
+    assessment = _make_submitted_assessment(student_number="300001234", snapshot_usn="")
+    _set_exam(
+        assessment,
+        has_recent_english_exam=True,
+        exam_type="ielts",
+        exam_date=datetime(2024, 3, 9).date(),
+        reading_score="7.5",
+        listening_score="8.0",
+        writing_score="6.5",
+        speaking_score="7.0",
+        overall_score="7.5",
+    )
+
+    html = _get_detail(client, assessment)
+
+    assert "English test" in html
+    assert "IELTS" in html
+    assert "9 Mar 2024" in html
+    assert "6.5" in html
+    assert ">8<" in html  # whole numbers drop the trailing ".0"
+    assert "Use of English" not in html
+
+
+@pytest.mark.django_db
+def test_student_detail_shows_cambridge_grade_and_use_of_english(client):
+    assessment = _make_submitted_assessment(student_number="300001234", snapshot_usn="")
+    _set_exam(
+        assessment,
+        has_recent_english_exam=True,
+        exam_type="c2",
+        exam_date=datetime(2023, 6, 3).date(),
+        reading_score="220",
+        listening_score="200",
+        writing_score="219",
+        speaking_score="215",
+        overall_score="214",
+        cambridge_grade="b",
+        cambridge_use_of_english="211",
+    )
+
+    html = _get_detail(client, assessment)
+
+    assert "Cambridge C2 Proficiency" in html
+    assert "Grade" in html and ">B<" in html
+    assert "Use of English" in html and ">211<" in html
+
+
+@pytest.mark.django_db
+def test_student_detail_shows_no_recent_test_message(client):
+    assessment = _make_submitted_assessment(student_number="300001234", snapshot_usn="")
+    _set_exam(assessment, has_recent_english_exam=False, exam_type="")
+
+    html = _get_detail(client, assessment)
+
+    assert "No English test in the last five years" in html
+
+
+@pytest.mark.django_db
+def test_student_detail_without_profile_still_renders(client):
+    assessment = _make_submitted_assessment(student_number="300001234", snapshot_usn="")
+    Profile.objects.filter(user=assessment.user).delete()
+
+    html = _get_detail(client, assessment)
+
+    assert "English test" in html
+    assert "No profile on file" in html

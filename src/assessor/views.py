@@ -1,4 +1,6 @@
 # src/assessor/views.py
+from decimal import Decimal
+
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.paginator import EmptyPage, PageNotAnInteger, Paginator
@@ -8,6 +10,7 @@ from django.utils import timezone
 from django.utils.http import urlencode
 
 from assessments.models import Assessment, AssessmentEvaluation
+from profiles.models import Profile
 from users.decorators import role_required
 from users.models import User
 
@@ -34,6 +37,19 @@ def resolve_student_usn(user: User, evaluation: AssessmentEvaluation | None) -> 
     except Exception:  # noqa: BLE001
         profile = None
     return (getattr(profile, "student_number", "") if profile else "") or ""
+
+
+def english_test_scores(profile: Profile | None) -> list[tuple[str, Decimal | None]]:
+    """Return (label, score) pairs for the assessor's English test card, overall last."""
+    if profile is None:
+        return []
+    return [
+        ("Reading", profile.reading_score),
+        ("Listening", profile.listening_score),
+        ("Writing", profile.writing_score),
+        ("Speaking", profile.speaking_score),
+        ("Overall", profile.overall_score),
+    ]
 
 
 @login_required
@@ -513,12 +529,19 @@ def student_detail(request, assessment_id):
     else:
         form = AssessmentEvaluationDecisionForm(instance=ev) if ev else None
 
+    try:
+        student_profile = assessment.user.profile
+    except Profile.DoesNotExist:
+        student_profile = None
+
     context = {
         "assessment": assessment,
         "ev": ev,
         "student_name": assessment.user.get_full_name() or "—",
         "student_email": assessment.user.email or "—",
         "student_usn": resolve_student_usn(assessment.user, ev),
+        "student_profile": student_profile,
+        "profile_scores": english_test_scores(student_profile),
         "decision_form": form,  # None when no evaluation exists
     }
     return render(request, "assessor/student_detail.html", context)
