@@ -83,9 +83,26 @@ class Assessment(models.Model):
     llm_question_2_answer_final = models.TextField(blank=True)
     llm_question_2_answer_submitted_at = models.DateTimeField(null=True, blank=True)
 
+    # Self-assessment (context for assessors; answered before the writing task,
+    # not one of the five marked steps and never sent to the LLM evaluation)
+    SELF_ASSESSMENT_MIN_WORDS = 50
+    SELF_ASSESSMENT_MAX_WORDS = 300
+    self_assessment_draft = models.TextField(blank=True)
+    self_assessment_final = models.TextField(blank=True)
+    self_assessment_submitted_at = models.DateTimeField(null=True, blank=True)
+
     # ─────────────────────────────────────────
     # Simple flags
     # ─────────────────────────────────────────
+    @property
+    def needs_self_assessment(self) -> bool:
+        """True until the self-assessment is submitted.
+
+        Students who submitted their writing before the question existed are
+        never asked, so their in-progress assessment is not interrupted.
+        """
+        return not self.self_assessment_final and not self.writing_answer_final
+
     @property
     def has_writing(self) -> bool:
         return bool(self.writing_answer_final)
@@ -272,6 +289,10 @@ class AssessmentEvaluation(models.Model):
         RECOMMENDED_IN_SESSIONAL = (
             "RECOMMENDED_IN_SESSIONAL",
             "Meets condition – in-sessional support recommended",
+        )
+        RECOMMENDED_IN_SESSIONAL_SPEAKING = (
+            "RECOMMENDED_IN_SESSIONAL_SPEAKING",
+            "Meets condition – in-sessional speaking recommended",
         )
         REQUIRED_IN_SESSIONAL_SPEAKING = (
             "REQUIRED_IN_SESSIONAL_SPEAKING",

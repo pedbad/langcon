@@ -24,13 +24,32 @@
           <div class="flex items-center gap-3 text-2xl md:text-3xl">
             {% icon "assignment_ind" class_="h-8 w-8 text-foreground/80" %}
 
-            <div class="flex items-center gap-3">
+            <div class="space-y-1.5">
               {% c card/title %}
                 {{ student_name }}
               {% endc %}
-              <span class="text-sm md:text-base text-muted-foreground font-normal">
-                {{ student_email }}
-              </span>
+              <dl class="flex flex-wrap items-center gap-x-5 gap-y-1.5 text-sm font-normal text-muted-foreground">
+                <div class="flex items-center gap-1.5">
+                  <dt>{% icon "alternate_email" class_="h-4 w-4" label="Email" %}</dt>
+                  <dd class="flex items-center gap-1.5">
+                    <span class="select-all text-foreground">{{ student_email }}</span>
+                    {% if assessment.user.email %}
+                      <c-copy-button value="{{ assessment.user.email }}" label="Copy email" />
+                    {% endif %}
+                  </dd>
+                </div>
+                <div class="flex items-center gap-1.5">
+                  <dt>{% icon "id_card" class_="h-4 w-4" label="USN" %}</dt>
+                  <dd class="flex items-center gap-1.5">
+                    {% if student_usn %}
+                      <span class="select-all font-mono text-foreground">{{ student_usn }}</span>
+                      <c-copy-button value="{{ student_usn }}" label="Copy USN" />
+                    {% else %}
+                      <span class="italic">USN not set</span>
+                    {% endif %}
+                  </dd>
+                </div>
+              </dl>
             </div>
           </div>
 
@@ -96,6 +115,9 @@
 
     {% c card/content %}
       <div class="space-y-8">
+
+        {% include "assessor/partials/english_test_card.html" with profile=student_profile %}
+        {% include "assessor/partials/self_assessment_card.html" with assessment=assessment %}
 
         {# ─────────────────────────────────────────
           Writing Q1
@@ -445,7 +467,7 @@
 
   {% if decision_form %}
     <div class="pt-4">
-      <form method="post">
+      <form method="post" onsubmit="return confirmDecisionSubmit(this, event)">
         {% csrf_token %}
 
         {% c card class="card-strong" %}
@@ -473,8 +495,19 @@
 
           {% c card/content %}
             {% if ev and ev.exam_archived %}
-              <div class="rounded-md border border-border bg-muted/30 p-3 text-sm text-muted-foreground" role="status">
-                This evaluation has been archived and is now read-only.
+              <div class="flex flex-wrap items-center justify-between gap-3 rounded-md border border-border bg-muted/30 p-3 text-sm text-muted-foreground" role="status">
+                <span>This evaluation is archived and read-only.</span>
+                <button
+                  type="submit"
+                  name="action"
+                  value="unarchive"
+                  class="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-input bg-background
+                         px-3 py-1.5 text-sm font-medium text-foreground shadow-sm transition-colors
+                         hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  <span aria-hidden="true">&#8634;</span>
+                  Unarchive
+                </button>
               </div>
             {% endif %}
 
@@ -536,6 +569,20 @@
 
         {% endc %}
       </form>
+      <script>
+        // Confirm unarchiving, and warn when archiving without a recommendation.
+        function confirmDecisionSubmit(form, event) {
+          if (event.submitter && event.submitter.value === "unarchive") {
+            return window.confirm("Unarchive this evaluation so you can edit it?");
+          }
+          const archived = form.querySelector('[name="exam_archived"]');
+          const recommendation = form.querySelector('[name="recommendation"]');
+          if (archived && archived.checked && !archived.disabled && recommendation && !recommendation.value) {
+            return window.confirm("You're archiving without a recommendation. Archive anyway?");
+          }
+          return true;
+        }
+      </script>
     </div>
   {% endif %}
 

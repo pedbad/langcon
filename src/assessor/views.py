@@ -1,4 +1,6 @@
 # src/assessor/views.py
+from decimal import Decimal
+
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.paginator import EmptyPage, PageNotAnInteger, Paginator
@@ -7,7 +9,8 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.utils.http import urlencode
 
-from assessments.models import Assessment
+from assessments.models import Assessment, AssessmentEvaluation
+from profiles.models import Profile
 from users.decorators import role_required
 from users.models import User
 
@@ -18,6 +21,35 @@ from .forms import AssessmentEvaluationDecisionForm
 # ─────────────────────────────────────────────
 PER_PAGE = 25
 PAGE_PARAM = "page"
+
+
+def resolve_student_usn(user: User, evaluation: AssessmentEvaluation | None) -> str:
+    """Return the USN to show for a student.
+
+    Prefers the snapshot saved on the evaluation, then falls back to the live
+    profile's student number. Returns "" when neither is set.
+    """
+    eval_usn = (getattr(evaluation, "student_usn", "") if evaluation else "") or ""
+    if eval_usn:
+        return eval_usn
+    try:
+        profile = user.profile
+    except Exception:  # noqa: BLE001
+        profile = None
+    return (getattr(profile, "student_number", "") if profile else "") or ""
+
+
+def english_test_scores(profile: Profile | None) -> list[tuple[str, Decimal | None]]:
+    """Return (label, score) pairs for the assessor's English test card, overall last."""
+    if profile is None:
+        return []
+    return [
+        ("Reading", profile.reading_score),
+        ("Listening", profile.listening_score),
+        ("Writing", profile.writing_score),
+        ("Speaking", profile.speaking_score),
+        ("Overall", profile.overall_score),
+    ]
 
 
 @login_required
@@ -137,13 +169,7 @@ def dashboard(request):
         a.sort_student = student_email.lower()
 
         # USN (prefer evaluation snapshot, fallback to live profile)
-        try:
-            profile = a.user.profile
-        except Exception:  # noqa: BLE001
-            profile = None
-        profile_usn = (getattr(profile, "student_number", "") if profile else "") or ""
-        eval_usn = (ev.student_usn if ev and ev.student_usn else "") or ""
-        usn_value = eval_usn or profile_usn
+        usn_value = resolve_student_usn(a.user, ev)
         a.usn_display = usn_value
         a.sort_usn = usn_value.lower()
 
@@ -460,7 +486,7 @@ def students(request):
 @role_required(["teacher", "admin"])
 def student_detail(request, assessment_id):
     assessment = get_object_or_404(
-        Assessment.objects.select_related("user", "evaluation"),
+        Assessment.objects.select_related("user", "user__profile", "evaluation"),
         id=assessment_id,
         user__role="student",
     )
@@ -487,6 +513,24 @@ def student_detail(request, assessment_id):
             )
             return redirect("assessor:student_detail", assessment_id=assessment.id)
 
+        action = request.POST.get("action", "")
+        if action == "unarchive":
+            if ev.exam_archived:
+                ev.exam_archived = False
+                ev.save(update_fields=["exam_archived", "updated_at"])
+                messages.success(request, "Evaluation unarchived. You can edit the decision again.")
+            else:
+                messages.info(request, "This evaluation is not archived.")
+            return redirect("assessor:student_detail", assessment_id=assessment.id)
+
+        # Archived decisions are read-only server-side, not just in the template.
+        if ev.exam_archived:
+            messages.error(
+                request,
+                "This evaluation is archived. Unarchive it before making changes.",
+            )
+            return redirect("assessor:student_detail", assessment_id=assessment.id)
+
         form = AssessmentEvaluationDecisionForm(request.POST, instance=ev)
         if form.is_valid():
             saved = form.save(commit=False)
@@ -503,11 +547,19 @@ def student_detail(request, assessment_id):
     else:
         form = AssessmentEvaluationDecisionForm(instance=ev) if ev else None
 
+    try:
+        student_profile = assessment.user.profile
+    except Profile.DoesNotExist:
+        student_profile = None
+
     context = {
         "assessment": assessment,
         "ev": ev,
         "student_name": assessment.user.get_full_name() or "—",
         "student_email": assessment.user.email or "—",
+        "student_usn": resolve_student_usn(assessment.user, ev),
+        "student_profile": student_profile,
+        "profile_scores": english_test_scores(student_profile),
         "decision_form": form,  # None when no evaluation exists
     }
     return render(request, "assessor/student_detail.html", context)

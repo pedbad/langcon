@@ -204,11 +204,25 @@ class AssessmentAdmin(ModelAdmin):
         "updated_at",
         "llm_question_1",
         "llm_question_2",
+        "self_assessment_draft",
+        "self_assessment_final",
+        "self_assessment_submitted_at",
     )
 
     # Fieldsets organize the edit form
     fieldsets = (
         (None, {"fields": ("user",)}),
+        (
+            "Self-assessment (assessor context, not marked)",
+            {
+                "classes": ("wide",),
+                "fields": (
+                    "self_assessment_draft",
+                    "self_assessment_final",
+                    "self_assessment_submitted_at",
+                ),
+            },
+        ),
         (
             "Writing Q1 (Initial Statement)",
             {

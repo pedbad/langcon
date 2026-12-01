@@ -32,6 +32,56 @@ def _count_words(text: str) -> int:
     return len([w for w in text.split() if w])
 
 
+# ─────────────────────────────────────────────────────────────────────
+# Self-assessment (answered before the writing task; assessor context only)
+# ─────────────────────────────────────────────────────────────────────
+SELF_ASSESSMENT_MIN_WORDS = Assessment.SELF_ASSESSMENT_MIN_WORDS
+SELF_ASSESSMENT_MAX_WORDS = Assessment.SELF_ASSESSMENT_MAX_WORDS
+SELF_ASSESSMENT_MAX_CHARS = 3000
+SELF_ASSESSMENT_ACTIONS = {"self_assessment_save", "self_assessment_submit"}
+
+
+def _handle_self_assessment(request, assessment: Assessment, action: str) -> HttpResponse:
+    """Save a draft or submit/lock the self-assessment, then redirect home."""
+    home_url = "assessments:home"
+
+    if assessment.self_assessment_final:
+        messages.info(request, "Your self-assessment has already been submitted.")
+        return redirect(home_url)
+
+    text = (request.POST.get("self_assessment") or "")[:SELF_ASSESSMENT_MAX_CHARS]
+    assessment.self_assessment_draft = text
+
+    if action == "self_assessment_save":
+        assessment.save(update_fields=["self_assessment_draft", "updated_at"])
+        messages.success(request, "Self-assessment draft saved.")
+        return redirect(home_url)
+
+    n_words = _count_words(text)
+    if not SELF_ASSESSMENT_MIN_WORDS <= n_words <= SELF_ASSESSMENT_MAX_WORDS:
+        assessment.save(update_fields=["self_assessment_draft", "updated_at"])
+        messages.error(
+            request,
+            f"Your self-assessment is {n_words} words. It must be between "
+            f"{SELF_ASSESSMENT_MIN_WORDS} and {SELF_ASSESSMENT_MAX_WORDS} words to submit. "
+            "Your draft has been saved.",
+        )
+        return redirect(home_url)
+
+    assessment.self_assessment_final = text
+    assessment.self_assessment_submitted_at = timezone.now()
+    assessment.save(
+        update_fields=[
+            "self_assessment_draft",
+            "self_assessment_final",
+            "self_assessment_submitted_at",
+            "updated_at",
+        ]
+    )
+    messages.success(request, "Self-assessment submitted. You can now start the Writing Task.")
+    return redirect(home_url)
+
+
 @login_required
 def gate(request):
     """
@@ -140,6 +190,9 @@ def home(request):
 
     if request.method == "POST":
         action = (request.POST.get("action") or "").strip()
+
+        if action in SELF_ASSESSMENT_ACTIONS:
+            return _handle_self_assessment(request, assessment, action)
 
         # ─────────────────────────────────────────────────────────────────────
         # Follow-up Question 1: save / submit
@@ -632,6 +685,16 @@ def home(request):
             )
             if is_hx:
                 # HTMX: no redirect; frontend stays on the current page
+                return HttpResponse(status=204)
+            return redirect("assessments:home")
+
+        # Self-assessment must be submitted before the writing task opens
+        if assessment.needs_self_assessment and action in {"save", "submit"}:
+            messages.error(
+                request,
+                "Please submit your self-assessment before starting the Writing Task.",
+            )
+            if is_hx:
                 return HttpResponse(status=204)
             return redirect("assessments:home")
 
