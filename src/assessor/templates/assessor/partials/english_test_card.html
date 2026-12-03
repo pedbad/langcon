@@ -22,7 +22,13 @@
           </div>
           {% for label, score in profile_scores|slice:":-1" %}
             <div class="inline-flex items-baseline gap-1">
-              <dt class="text-muted-foreground">{{ label }}</dt>
+              <dt class="inline-flex items-center gap-1 self-center text-muted-foreground">
+                {% if label == "Listening" %}{% icon "headphones" class_="h-3.5 w-3.5 text-listening" %}
+                {% elif label == "Reading" %}{% icon "book_open" class_="h-3.5 w-3.5 text-reading" %}
+                {% elif label == "Writing" %}{% icon "ink_pen" class_="h-3.5 w-3.5 text-writing" %}
+                {% elif label == "Speaking" %}{% icon "mic" class_="h-3.5 w-3.5 text-speaking" %}
+                {% endif %}{{ label }}
+              </dt>
               <dd class="font-mono tabular-nums text-foreground">{% if score is not None %}{{ score|floatformat:"-1" }}{% else %}—{% endif %}</dd>
             </div>
           {% endfor %}
