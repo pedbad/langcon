@@ -1,8 +1,8 @@
 {% load icons %}
 {# English test summary for assessors. Expects `profile` (may be None). #}
 <section aria-labelledby="english-test-heading"
-         class="rounded-lg border border-border bg-muted/40 px-4 py-3 space-y-3">
-  <div class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+         class="rounded-lg border border-border bg-muted/40 px-4 py-2.5 space-y-2">
+  <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
     <h3 id="english-test-heading" class="flex items-center gap-2 text-sm font-semibold uppercase tracking-wide text-muted-foreground">
       {% icon "verified_user" class_="h-4 w-4" %}
       English test
@@ -14,6 +14,26 @@
           <span class="text-muted-foreground">· taken {{ profile.exam_date|date:"j M Y" }}</span>
         {% endif %}
       </p>
+      {% with overall=profile_scores|last %}
+        <dl class="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
+          <div class="inline-flex items-baseline gap-1.5 rounded-md border border-border bg-background px-2 py-0.5">
+            <dt class="text-xs font-semibold text-foreground">{{ overall.0 }}</dt>
+            <dd class="font-mono font-bold tabular-nums">{% if overall.1 is not None %}{{ overall.1|floatformat:"-1" }}{% else %}—{% endif %}</dd>
+          </div>
+          {% for label, score in profile_scores|slice:":-1" %}
+            <div class="inline-flex items-baseline gap-1 dark:rounded-md dark:px-2 dark:py-0.5 {% if label == "Listening" %}dark:bg-[color-mix(in_oklch,var(--color-listening),white_88%)]{% elif label == "Reading" %}dark:bg-[color-mix(in_oklch,var(--color-reading),white_88%)]{% elif label == "Writing" %}dark:bg-[color-mix(in_oklch,var(--color-writing),white_88%)]{% elif label == "Speaking" %}dark:bg-[color-mix(in_oklch,var(--color-speaking),white_88%)]{% endif %}">
+              <dt class="inline-flex items-center gap-1 self-center font-medium {% if label == "Listening" %}text-listening{% elif label == "Reading" %}text-reading{% elif label == "Writing" %}text-writing{% elif label == "Speaking" %}text-speaking{% else %}text-muted-foreground{% endif %}">
+                {% if label == "Listening" %}{% icon "headphones" class_="h-3.5 w-3.5" %}
+                {% elif label == "Reading" %}{% icon "book_open" class_="h-3.5 w-3.5" %}
+                {% elif label == "Writing" %}{% icon "ink_pen" class_="h-3.5 w-3.5" %}
+                {% elif label == "Speaking" %}{% icon "mic" class_="h-3.5 w-3.5" %}
+                {% endif %}{{ label }}
+              </dt>
+              <dd class="font-mono tabular-nums text-foreground dark:text-zinc-900">{% if score is not None %}{{ score|floatformat:"-1" }}{% else %}—{% endif %}</dd>
+            </div>
+          {% endfor %}
+        </dl>
+      {% endwith %}
     {% endif %}
   </div>
 
@@ -24,15 +44,6 @@
       No English test in the last five years (student's answer).
     </p>
   {% else %}
-    <dl class="grid grid-cols-[repeat(auto-fit,minmax(5rem,1fr))] gap-2 text-center">
-      {% for label, score in profile_scores %}
-        <div class="rounded-md bg-background px-2 py-2 {% if forloop.last %}ring-1 ring-foreground/20{% endif %}">
-          <dt class="text-xs text-muted-foreground {% if forloop.last %}font-semibold text-foreground{% endif %}">{{ label }}</dt>
-          <dd class="mt-0.5 font-mono text-lg tabular-nums {% if forloop.last %}font-bold{% endif %}">{% if score is not None %}{{ score|floatformat:"-1" }}{% else %}—{% endif %}</dd>
-        </div>
-      {% endfor %}
-    </dl>
-
     {% if profile.exam_type == "c1" or profile.exam_type == "c2" %}
       <p class="text-sm text-muted-foreground">
         Grade <span class="font-semibold text-foreground">{{ profile.get_cambridge_grade_display|default:"—" }}</span>

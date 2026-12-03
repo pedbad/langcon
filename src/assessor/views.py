@@ -44,8 +44,8 @@ def english_test_scores(profile: Profile | None) -> list[tuple[str, Decimal | No
     if profile is None:
         return []
     return [
-        ("Reading", profile.reading_score),
         ("Listening", profile.listening_score),
+        ("Reading", profile.reading_score),
         ("Writing", profile.writing_score),
         ("Speaking", profile.speaking_score),
         ("Overall", profile.overall_score),
