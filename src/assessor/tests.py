@@ -233,6 +233,31 @@ def test_student_detail_shows_ielts_scores(client):
 
 
 @pytest.mark.django_db
+def test_english_test_card_shows_overall_first_then_sections_in_order(client):
+    assessment = _make_submitted_assessment(student_number="300001234", snapshot_usn="")
+    _set_exam(
+        assessment,
+        has_recent_english_exam=True,
+        exam_type="ielts",
+        exam_date=datetime(2024, 3, 9).date(),
+        reading_score="7.5",
+        listening_score="8.0",
+        writing_score="6.5",
+        speaking_score="7.0",
+        overall_score="7.5",
+    )
+
+    html = _get_detail(client, assessment)
+    card = html[html.index('id="english-test-heading"') :]
+    positions = [
+        card.index(f">{label}<")
+        for label in ("Overall", "Listening", "Reading", "Writing", "Speaking")
+    ]
+
+    assert positions == sorted(positions)
+
+
+@pytest.mark.django_db
 def test_student_detail_shows_cambridge_grade_and_use_of_english(client):
     assessment = _make_submitted_assessment(student_number="300001234", snapshot_usn="")
     _set_exam(
