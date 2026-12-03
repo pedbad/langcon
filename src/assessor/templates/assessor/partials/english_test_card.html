@@ -21,15 +21,15 @@
             <dd class="font-mono font-bold tabular-nums">{% if overall.1 is not None %}{{ overall.1|floatformat:"-1" }}{% else %}—{% endif %}</dd>
           </div>
           {% for label, score in profile_scores|slice:":-1" %}
-            <div class="inline-flex items-baseline gap-1">
-              <dt class="inline-flex items-center gap-1 self-center font-medium {% if label == "Listening" %}text-listening dark:text-[color-mix(in_oklch,var(--color-listening),white_45%)]{% elif label == "Reading" %}text-reading dark:text-[color-mix(in_oklch,var(--color-reading),white_45%)]{% elif label == "Writing" %}text-writing dark:text-[color-mix(in_oklch,var(--color-writing),white_45%)]{% elif label == "Speaking" %}text-speaking dark:text-[color-mix(in_oklch,var(--color-speaking),white_45%)]{% else %}text-muted-foreground{% endif %}">
+            <div class="inline-flex items-baseline gap-1 dark:rounded-md dark:px-2 dark:py-0.5 {% if label == "Listening" %}dark:bg-[color-mix(in_oklch,var(--color-listening),white_88%)]{% elif label == "Reading" %}dark:bg-[color-mix(in_oklch,var(--color-reading),white_88%)]{% elif label == "Writing" %}dark:bg-[color-mix(in_oklch,var(--color-writing),white_88%)]{% elif label == "Speaking" %}dark:bg-[color-mix(in_oklch,var(--color-speaking),white_88%)]{% endif %}">
+              <dt class="inline-flex items-center gap-1 self-center font-medium {% if label == "Listening" %}text-listening{% elif label == "Reading" %}text-reading{% elif label == "Writing" %}text-writing{% elif label == "Speaking" %}text-speaking{% else %}text-muted-foreground{% endif %}">
                 {% if label == "Listening" %}{% icon "headphones" class_="h-3.5 w-3.5" %}
                 {% elif label == "Reading" %}{% icon "book_open" class_="h-3.5 w-3.5" %}
                 {% elif label == "Writing" %}{% icon "ink_pen" class_="h-3.5 w-3.5" %}
                 {% elif label == "Speaking" %}{% icon "mic" class_="h-3.5 w-3.5" %}
                 {% endif %}{{ label }}
               </dt>
-              <dd class="font-mono tabular-nums text-foreground">{% if score is not None %}{{ score|floatformat:"-1" }}{% else %}—{% endif %}</dd>
+              <dd class="font-mono tabular-nums text-foreground dark:text-zinc-900">{% if score is not None %}{{ score|floatformat:"-1" }}{% else %}—{% endif %}</dd>
             </div>
           {% endfor %}
         </dl>
