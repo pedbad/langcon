@@ -9,7 +9,7 @@ LangCon manages English-language assessments for graduate applicants: staff crea
 
 **Repository:** [pedbad/langcon](https://github.com/pedbad/langcon), on `main`. It was forked from [pedbad/langcen_base](https://github.com/pedbad/langcen_base). The upstream repository is background for the starter; this README describes the application in this repository.
 
-The application details below were checked against the source on **5 October 2026**. Use the dependency files for package versions and the deployed Git commit to identify the application revision.
+The application details below were checked against the source on **5 October 2026**; the self-assessment, word limits, archiving, OpenAI and test notes were rechecked on **22 December 2026**. Planned work is in [TODO.md](TODO.md). Use the dependency files for package versions and the deployed Git commit to identify the application revision.
 
 ## Contents
 
@@ -26,8 +26,8 @@ The application details below were checked against the source on **5 October 202
 
 1. **Create accounts.** Admins and teachers can register students; teachers can only create student accounts. CSV import supports bulk onboarding. Users sign in with their email address.
 2. **Complete a profile.** A student needs a phone number, student number, subject area and honour-code confirmation, plus the required exam details if reporting a recent English exam. A signal normally creates the profile when the student is created, and creates an assessment when the profile becomes complete.
-3. **Complete five assessment steps.** Each step must be submitted before the next becomes available. Students can save drafts; final answers are locked against further student edits.
-4. **Review the result.** The final reading submission creates an evaluation record and calls OpenAI for an evaluation. Teachers/admins use the assessor dashboard to record their recommendation, comment, marking status, phone follow-up and archive flags.
+3. **Complete a self-assessment, then five assessment steps.** The self-assessment (50–300 words) comes before the writing step. It gives assessors context, is not one of the five steps, and is never sent to OpenAI. Students who had already submitted their writing when it was introduced are not asked. Each step must be submitted before the next becomes available. Students can save drafts; final answers are locked against further student edits.
+4. **Review the result.** The final reading submission creates an evaluation record and calls OpenAI for an evaluation. Teachers/admins use the assessor dashboard to record their recommendation, comment, marking status, phone follow-up and archive flags. An archived evaluation is read-only until it is unarchived.
 
 | Step | Task | Accepted word count |
 | --- | --- | --- |
@@ -37,7 +37,7 @@ The application details below were checked against the source on **5 October 202
 | 4 | Summary of a subject-related listening passage | 250–350 |
 | 5 | Reading response to a debate topic | 250–300 |
 
-These limits are enforced in [the assessment view](src/assessments/views.py), not just in the browser. Stored drafts are limited to 3,000 characters. Some source comments still show older word limits; check the actual validation branches when changing them.
+These limits are enforced in [the assessment view](src/assessments/views.py), not just in the browser. The browser copies are in [main.js](src/core/static/core/js/main.js) and the step templates; change them together. Stored drafts are limited to 3,000 characters. Some source comments still show older word limits; check the actual validation branches when changing them.
 
 **Content and data relationships:** each student has at most one Profile and one Assessment; each Assessment has at most one AssessmentEvaluation. Reading uses a shared DebateTopic record, assigned randomly from active topics when an assessment without a topic is opened. The assignment is kept stable, and referenced topics are protected against deletion. Topics live in the database; migrations do not seed them. Listening MP3s are stored in the repository and selected by the profile's subject-area key.
 
@@ -79,6 +79,7 @@ langcon/
 ├── pyproject.toml                # Black/Ruff configuration
 ├── pytest.ini                    # Django test settings and src import path
 ├── SEED_STUDENTS_GUIDE.md         # Detailed operator guide for student imports
+├── TODO.md                       # Open work and the next deployment checklist
 ├── AGENTS.md                     # Shared coding-agent project instructions
 └── CLAUDE.md                     # Imports AGENTS.md for Claude Code
 ```
@@ -147,7 +148,7 @@ The root `.env` is loaded by [src/config/settings.py](src/config/settings.py). E
 | `FORCE_SCRIPT_NAME` | URL prefix: empty locally, `/langcon` by default with `ENV=prod`. Set explicitly to match the reverse proxy. |
 | `DB_*` | Database connection settings. `DB_CHARSET`/`DB_COLLATION` apply to MySQL only. See the database note above. |
 | `OPENAI_API_KEY` | Used by question generation and evaluation; unnecessary for ordinary page rendering or mocked tests. |
-| `OPENAI_MODEL` | OpenAI model for question generation and evaluation; defaults to `gpt-4o-mini`. Restart the app after changing it. |
+| `OPENAI_MODEL` | OpenAI model for question generation and evaluation; defaults to `gpt-4o-mini`. Restart the app after changing it. OpenAI shuts that model down on 14 January 2027; see [TODO.md](TODO.md). |
 | `EMAIL_BACKEND`, `EMAIL_FILE_PATH` | Override email delivery and development outbox location. Default development outbox is `tmp_emails/`. |
 | `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD`, `EMAIL_USE_TLS` | SMTP settings read outside `ENV=dev`. |
 | `DEFAULT_FROM_EMAIL`, `SERVER_EMAIL` | Sender addresses. |
@@ -160,7 +161,7 @@ The root `.env` is loaded by [src/config/settings.py](src/config/settings.py). E
 
 | Change | Start here |
 | --- | --- |
-| Assessment progression, word limits, submission locking | [assessments/views.py](src/assessments/views.py), [forms.py](src/assessments/forms.py), and [step templates](src/assessments/templates/assessments/partials/) |
+| Assessment progression, word limits, submission locking | [assessments/views.py](src/assessments/views.py), [forms.py](src/assessments/forms.py), [main.js](src/core/static/core/js/main.js), and [step templates](src/assessments/templates/assessments/partials/) |
 | Writing/listening prompt defaults and stored data | [assessments/models.py](src/assessments/models.py); model changes may need migrations and existing records may need separate updates |
 | AI questions or evaluation wording/model | [services/](src/assessments/services/) and [vendor/](src/assessments/vendor/); the model is set by `OPENAI_MODEL` |
 | Reading material | DebateTopic records in Django admin; existing assessments retain their assigned topic reference |
@@ -200,9 +201,9 @@ python src/manage.py migrate
 
 Black/Ruff use a 100-character line length and Python 3.13 target. Ruff defaults to fixing files in this repo, hence `--no-fix` for a read-only check. Pre-commit hooks are configured in [.pre-commit-config.yaml](.pre-commit-config.yaml).
 
-**Known test baseline (5 October 2026):** the targeted selection above produced seven passes and one failure using temporary in-memory SQLite settings with the incompatible database options removed. `test_register_rejects_duplicate_student_number` creates a profile that the user signal already created, failing before its intended assertion. This is not a passing full-suite baseline or a claim that the default SQLite configuration works.
+**Known test baseline (22 December 2026):** all 86 tests pass on the default SQLite configuration, with OpenAI mocked. There is no automated JavaScript test setup.
 
-For static assets, build Tailwind **before** `python src/manage.py collectstatic --noinput`; Django collects into `src/staticfiles/` for the production web server to serve. `STATIC_VERSION` in settings is a manual cache-busting value used by shared templates. Browser-side libraries include local HTMX/Alpine copies; the shared scripts template also loads an external CIVIC cookie-control script.
+For static assets, build Tailwind **before** `python src/manage.py collectstatic --noinput`; Django collects into `src/staticfiles/` for the production web server to serve. `STATIC_VERSION` in settings is a manual cache-busting value used by shared templates. Bump it whenever `main.js` changes, or browsers may keep the old file. Browser-side libraries include local HTMX/Alpine copies; the shared scripts template also loads an external CIVIC cookie-control script.
 
 The direct dependency files are the installation entry points. `requirements-full.txt` is a pinned snapshot, while `requirements.txt` permits Django 5.2 patch updates and npm dependencies use version ranges. Do not assume a fresh install years later reproduces today's environment exactly. Record a known-working Git commit and deployed dependency versions when maintaining the server.
 
