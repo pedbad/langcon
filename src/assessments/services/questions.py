@@ -15,19 +15,20 @@ from typing import Any
 # - vendor.lcon is our copied colleague function (..)
 from ..llm_client import get_openai_client
 from ..vendor.lcon import generate_questions as _gen_qs
+from .config import get_openai_model
 
-DEFAULT_MODEL = "gpt-4o-mini"
 
-
-def generate_followups_from_statement(statement: str, model: str = DEFAULT_MODEL) -> dict[str, Any]:
+def generate_followups_from_statement(statement: str, model: str | None = None) -> dict[str, Any]:
     """
     Calls the colleague’s prompt to get two follow-up questions.
     Returns a dict like: {"question1": "...", "question2": "..."}
+    Uses settings.OPENAI_MODEL unless `model` is given.
 
     Raises:
         json.JSONDecodeError / ValueError on malformed responses.
         Any OpenAI-related exception is allowed to bubble up to the caller.
     """
+    model = model or get_openai_model()
     client = get_openai_client()
 
     # First attempt: as-is

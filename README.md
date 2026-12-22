@@ -147,6 +147,7 @@ The root `.env` is loaded by [src/config/settings.py](src/config/settings.py). E
 | `FORCE_SCRIPT_NAME` | URL prefix: empty locally, `/langcon` by default with `ENV=prod`. Set explicitly to match the reverse proxy. |
 | `DB_*` | Database connection settings. `DB_CHARSET`/`DB_COLLATION` apply to MySQL only. See the database note above. |
 | `OPENAI_API_KEY` | Used by question generation and evaluation; unnecessary for ordinary page rendering or mocked tests. |
+| `OPENAI_MODEL` | OpenAI model for question generation and evaluation; defaults to `gpt-4o-mini`. Restart the app after changing it. |
 | `EMAIL_BACKEND`, `EMAIL_FILE_PATH` | Override email delivery and development outbox location. Default development outbox is `tmp_emails/`. |
 | `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD`, `EMAIL_USE_TLS` | SMTP settings read outside `ENV=dev`. |
 | `DEFAULT_FROM_EMAIL`, `SERVER_EMAIL` | Sender addresses. |
@@ -161,7 +162,7 @@ The root `.env` is loaded by [src/config/settings.py](src/config/settings.py). E
 | --- | --- |
 | Assessment progression, word limits, submission locking | [assessments/views.py](src/assessments/views.py), [forms.py](src/assessments/forms.py), and [step templates](src/assessments/templates/assessments/partials/) |
 | Writing/listening prompt defaults and stored data | [assessments/models.py](src/assessments/models.py); model changes may need migrations and existing records may need separate updates |
-| AI questions or evaluation wording/model | [services/](src/assessments/services/) and [vendor/](src/assessments/vendor/); both service defaults currently use `gpt-4o-mini` |
+| AI questions or evaluation wording/model | [services/](src/assessments/services/) and [vendor/](src/assessments/vendor/); the model is set by `OPENAI_MODEL` |
 | Reading material | DebateTopic records in Django admin; existing assessments retain their assigned topic reference |
 | Listening material | [audio files](src/assessments/static/assessments/audio/) and [listening template](src/assessments/templates/assessments/partials/listening_card.html); filenames match profile subject keys |
 | Profile requirements, exam scores and validation | [profiles/models.py](src/profiles/models.py), [forms.py](src/profiles/forms.py), [views.py](src/profiles/views.py) |

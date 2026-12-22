@@ -39,6 +39,10 @@ DEBUG = os.getenv("DEBUG", "True").lower() in {"1", "true", "yes", "on"}
 ALLOWED_HOSTS = [h.strip() for h in os.getenv("ALLOWED_HOSTS", "localhost,127.0.0.1").split(",")]
 
 
+# OpenAI model for follow-up questions, evaluation and the /test/ check.
+# `or` (not a getenv default) so a blank OPENAI_MODEL= line also falls back.
+OPENAI_MODEL = os.getenv("OPENAI_MODEL", "").strip() or "gpt-4o-mini"
+
 # Site identity (fork-friendly: env-driven; no hard-coded brand/domain defaults)
 _default_origin = "http://127.0.0.1:8000" if ENV == "dev" else ""
 SITE_ORIGIN = os.getenv("SITE_ORIGIN", _default_origin)

@@ -5,8 +5,7 @@ from __future__ import annotations
 from ..llm_client import get_openai_client
 from ..models import Assessment
 from ..vendor.evaluation import generate_evaluation as _gen_eval
-
-DEFAULT_MODEL = "gpt-4o-mini"
+from .config import get_openai_model
 
 
 def _build_evaluation_inputs_from_assessment(
@@ -66,14 +65,16 @@ Position B – {debate.position_b_title}:
 
 def generate_evaluation_for_assessment(
     assessment: Assessment,
-    model: str = DEFAULT_MODEL,
+    model: str | None = None,
 ) -> tuple[str | None, str | None, str]:
     """
     High-level service wrapper to generate an LLM evaluation for a fully complete Assessment.
+    Uses settings.OPENAI_MODEL unless `model` is given.
 
     Returns:
         (evaluation_text, error_message, model_name)
     """
+    model = model or get_openai_model()
     client = get_openai_client()
     stat, q1, a1, q2, a2, lc_trans, lc_ans, rc_trans, rc_ans = (
         _build_evaluation_inputs_from_assessment(assessment)

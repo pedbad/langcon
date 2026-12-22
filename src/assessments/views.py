@@ -20,6 +20,7 @@ from .forms import (
 )
 from .llm_client import get_openai_client
 from .models import Assessment, AssessmentEvaluation, DebateTopic
+from .services.config import get_openai_model
 from .services.evaluation import generate_evaluation_for_assessment
 from .services.questions import generate_followups_from_statement
 
@@ -103,7 +104,7 @@ def llm_test(request):
     Accessible only to logged-in users.
     """
     client = get_openai_client()
-    model = "gpt-4o-mini"
+    model = get_openai_model()
 
     try:
         resp = client.chat.completions.create(
