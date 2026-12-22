@@ -80,3 +80,17 @@ def test_connectivity_check_uses_configured_model(
 
     assert resp.json()["model"] == "test-model"
     assert _model_sent(openai_client) == "test-model"
+
+
+@pytest.mark.parametrize("role", ["student", "teacher", None])
+def test_connectivity_check_is_admin_only(role, openai_client, client, django_user_model, db):
+    if role:
+        user = django_user_model.objects.create_user(
+            email=f"{role}@example.com", password="pass", role=role
+        )
+        client.force_login(user)
+
+    resp = client.get(reverse("assessments:test"))
+
+    assert resp.status_code == 302
+    openai_client.chat.completions.create.assert_not_called()

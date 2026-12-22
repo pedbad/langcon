@@ -10,6 +10,7 @@ from django.utils import timezone
 # Local app imports
 from profiles.models import Profile
 from profiles.utils import require_complete_profile
+from users.decorators import role_required
 
 from .forms import (
     ListeningAnswerForm,
@@ -97,11 +98,11 @@ def gate(request):
     return render(request, "assessments/locked.html", context)
 
 
-@login_required
+@role_required("admin")
 def llm_test(request):
     """
     Temporary dev/test view for checking OpenAI connectivity.
-    Accessible only to logged-in users.
+    Admin only: every request makes a paid API call.
     """
     client = get_openai_client()
     model = get_openai_model()
