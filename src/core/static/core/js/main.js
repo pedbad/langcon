@@ -101,7 +101,7 @@
     let manualWarning = false;
 
     // ────────────────────────────────────────────────────────────────
-    //  HTMX submit guard for 250–300 words
+    //  HTMX submit guard for the MIN–MAX word range
     // ────────────────────────────────────────────────────────────────
     if (actionField && submitBtn) {
       submitBtn.addEventListener(
@@ -244,7 +244,7 @@
       if (n < MIN || n > MAX) {
         showClientWarning(
           true,
-          "Your answer must be between 250 and 300 words to submit. You can still save a draft."
+          `Your answer must be between ${MIN} and ${MAX} words to submit. You can still save a draft.`
         );
         setSubmitEnabled(false);
       } else {
@@ -332,7 +332,7 @@
   }
 
   // Thin wrapper for Listening Comprehension:
-  // reuses the same 250–300 word band and UX as the LLM follow-up questions.
+  // reuses the same UX as the LLM follow-up questions, with its own word limits.
   function initAssessmentListening() {
     initLlmQuestionModule({
       textareaId: "id_listening_answer",                // from ListeningAnswerForm
@@ -350,7 +350,7 @@
   }
 
     // Thin wrapper for Reading Comprehension:
-  // reuses the same 250–300 word band and UX as the LLM questions.
+  // reuses the same UX as the LLM questions, with its own word limits.
   function initAssessmentReading() {
     initLlmQuestionModule({
       textareaId: "id_reading_answer",               // from ReadingAnswerForm
